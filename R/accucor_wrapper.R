@@ -7,7 +7,12 @@
 #' @param Resolution MS resolving power.
 #' @param ResDefAt m/z where resolution is defined.
 #'
-#' @return Numeric matrix with corrected ratios.
+#' @return Numeric matrix with corrected ratios. Attributes
+#'   \code{labeled_fraction} and \code{natural_in_peak} have the same
+#'   dimensions. \code{labeled_fraction} is the share of each observed
+#'   isotopologue peak that comes from the true labeling of that same count.
+#'   \code{natural_in_peak} is the rest of that peak, in the same units as
+#'   \code{raw_ratio}.
 #' @export
 accucor_natural_correction <- function(raw_ratio,
                                        formula,
@@ -25,6 +30,8 @@ accucor_natural_correction <- function(raw_ratio,
     stop("`raw_ratio` must be a numeric matrix.")
   }
   if (!nrow(raw_ratio) || !ncol(raw_ratio)) {
+    attr(raw_ratio, "labeled_fraction") <- raw_ratio
+    attr(raw_ratio, "natural_in_peak") <- raw_ratio
     return(raw_ratio)
   }
   if (missing(formula) || is.null(formula) || !nzchar(as.character(formula)[1])) {
@@ -56,22 +63,6 @@ accucor_natural_correction <- function(raw_ratio,
     stop("Unable to parse `formula`.")
   }
 
-  if (identical(iso_ele, "[13]C")) {
-    corrected_full <- accucor::carbon_isotope_correction(
-      formula = formula,
-      datamatrix = raw_ratio,
-      label = label_idx,
-      Resolution = Resolution,
-      ResDefAt = ResDefAt,
-      purity = purity
-    )
-    corrected <- corrected_full[label_idx + 1L, , drop = FALSE]
-    dimnames(corrected) <- dimnames(raw_ratio)
-    corrected[is.na(corrected)] <- 0
-    corrected[corrected < 0] <- 0
-    return(corrected)
-  }
-
   elem_table <- get_elem_table()
   if (!is.data.frame(elem_table) ||
       !all(c("element", "abundance") %in% colnames(elem_table))) {
@@ -85,10 +76,12 @@ accucor_natural_correction <- function(raw_ratio,
   if (!is.finite(r) || is.na(r) || r < 0) {
     stop("Invalid abundance for `iso_ele` in `MSCC::elem_table`.")
   }
-  natural_p <- r / (1 + r)
-
   tracer_element <- sub("^\\[[0-9]+\\]", "", iso_ele)
   if (!nzchar(tracer_element)) tracer_element <- iso_ele
+  light_row <- elem_table[as.character(elem_table$element) %in% tracer_element, , drop = FALSE]
+  light_ab <- if (nrow(light_row)) as.numeric(light_row$abundance[[1]]) else NA_real_
+  if (!is.finite(light_ab) || is.na(light_ab) || light_ab <= 0) light_ab <- 1
+  natural_p <- r / (light_ab + r)
   if (is.na(atom_counts[tracer_element])) {
     stop("Tracer element is missing in `formula`.")
   }
@@ -137,30 +130,36 @@ accucor_natural_correction <- function(raw_ratio,
   iso_defs <- iso_defs[iso_defs$iso != iso_ele, , drop = FALSE]
   iso_defs$atom_n <- vapply(iso_defs$base, get_atom_n, integer(1))
 
-  get_iso_prob <- function(iso_key, base_ele) {
-    x <- elem_table[as.character(elem_table$element) %in% c(base_ele, iso_key), , drop = FALSE]
-    if (!nrow(x)) return(NA_real_)
-    el <- as.character(x$element)
-    ab <- as.numeric(x$abundance)
-    keep <- el %in% c(base_ele, iso_key) & is.finite(ab)
-    el <- el[keep]
-    ab <- ab[keep]
-    if (!length(ab) || !any(el %in% iso_key)) return(NA_real_)
-    ab[match(iso_key, el)] / sum(ab)
-  }
   get_iso_massdiff <- function(iso_key) {
     x <- elem_table[as.character(elem_table$element) %in% iso_key, , drop = FALSE]
     if (!nrow(x) || !("Mass_Dif" %in% colnames(x))) return(NA_real_)
     as.numeric(x$Mass_Dif[[1]])
   }
 
-  iso_defs$prob <- mapply(get_iso_prob, iso_defs$iso, iso_defs$base, SIMPLIFY = TRUE)
   iso_defs$mass_diff <- vapply(iso_defs$iso, get_iso_massdiff, numeric(1))
   iso_defs <- iso_defs[
-    iso_defs$atom_n > 0 &
-      is.finite(iso_defs$prob) &
-      iso_defs$prob > 0 &
-      is.finite(iso_defs$mass_diff),
+    iso_defs$atom_n > 0 & is.finite(iso_defs$mass_diff),
+    ,
+    drop = FALSE
+  ]
+  iso_defs$prob <- NA_real_
+  if (nrow(iso_defs)) {
+    for (base_ele in unique(iso_defs$base)) {
+      idx <- which(iso_defs$base == base_ele)
+      keys <- iso_defs$iso[idx]
+      rows <- elem_table[as.character(elem_table$element) %in% c(base_ele, keys), , drop = FALSE]
+      ab <- setNames(as.numeric(rows$abundance), as.character(rows$element))
+      light <- ab[[base_ele]]
+      if (is.null(light) || !is.finite(light) || light <= 0) light <- 1
+      heavy <- ab[keys]
+      heavy[!is.finite(heavy)] <- 0
+      denom <- light + sum(heavy)
+      if (!is.finite(denom) || denom <= 0) next
+      iso_defs$prob[idx] <- as.numeric(heavy) / denom
+    }
+  }
+  iso_defs <- iso_defs[
+    is.finite(iso_defs$prob) & iso_defs$prob > 0,
     ,
     drop = FALSE
   ]
@@ -244,9 +243,39 @@ accucor_natural_correction <- function(raw_ratio,
     corrected_full[, j] <- stats::coef(fit)
   }
 
+  cm <- nontracer_matrix %*% tracer_matrix %*% purity_matrix
+  n_out <- length(label_idx)
+  n_sample <- ncol(exp_matrix)
+  labeled_fraction <- matrix(NA_real_, nrow = n_out, ncol = n_sample)
+  natural_in_peak <- matrix(0, nrow = n_out, ncol = n_sample)
+  for (i in seq_len(n_out)) {
+    k <- label_idx[i] + 1L
+    if (k < 1L || k > nrow(cm)) next
+    diag_p <- cm[k, k]
+    for (j in seq_len(n_sample)) {
+      y <- exp_matrix[k, j]
+      explained <- diag_p * corrected_full[k, j]
+      if (!is.finite(y) || y <= 0) {
+        natural_in_peak[i, j] <- 0
+        next
+      }
+      frac <- explained / y
+      if (!is.finite(frac)) next
+      if (frac < 0) frac <- 0
+      if (frac > 1) frac <- 1
+      labeled_fraction[i, j] <- frac
+      tail <- y - explained
+      natural_in_peak[i, j] <- if (is.finite(tail) && tail > 0) tail else 0
+    }
+  }
+
   corrected <- corrected_full[label_idx + 1L, , drop = FALSE]
   dimnames(corrected) <- dimnames(raw_ratio)
   corrected[is.na(corrected)] <- 0
   corrected[corrected < 0] <- 0
+  dimnames(labeled_fraction) <- dimnames(raw_ratio)
+  dimnames(natural_in_peak) <- dimnames(raw_ratio)
+  attr(corrected, "labeled_fraction") <- labeled_fraction
+  attr(corrected, "natural_in_peak") <- natural_in_peak
   corrected
 }
