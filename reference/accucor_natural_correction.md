@@ -43,4 +43,8 @@ accucor_natural_correction(
 
 ## Value
 
-Numeric matrix with corrected ratios.
+Numeric matrix with corrected ratios. Attributes `labeled_fraction` and
+`natural_in_peak` have the same dimensions. `labeled_fraction` is the
+share of each observed isotopologue peak that comes from the true
+labeling of that same count. `natural_in_peak` is the rest of that peak,
+in the same units as `raw_ratio`.
