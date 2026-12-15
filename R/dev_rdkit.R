@@ -571,6 +571,93 @@ ggplot_Molecule_igraph <- function(mol.ig,
   )
 }
 
+#' Plot a Molecule_igraph with Plotly
+#'
+#' Twin of \code{ggplot_Molecule_igraph}. Uses the same RDKit 2D
+#' coordinates, bond segments, wedges, and atom labels. Not exported.
+#'
+#' @param mol.ig A \code{Molecule_igraph}.
+#' @param show_id If \code{TRUE}, label every atom with its vertex id.
+#'   If \code{FALSE}, label heteroatoms with the element symbol.
+#' @return A plotly object.
+plotly_Molecule_igraph <- function(mol.ig, show_id = TRUE) {
+  .plotly_drawn_molecule(
+    .ggplot_molecule_drawing(mol.ig, show_id = isTRUE(show_id))
+  )
+}
+
+.plotly_drawn_molecule <- function(drawn) {
+  p <- plotly::plot_ly()
+  seg <- drawn$segments
+  if (!is.null(seg) && nrow(seg)) {
+    for (col in unique(seg$colour)) {
+      d <- seg[seg$colour == col, , drop = FALSE]
+      p <- plotly::add_trace(
+        p,
+        x = as.vector(rbind(d$x, d$xend, NA_real_)),
+        y = as.vector(rbind(d$y, d$yend, NA_real_)),
+        type = "scatter",
+        mode = "lines",
+        line = list(color = col, width = 2),
+        hoverinfo = "skip",
+        showlegend = FALSE
+      )
+    }
+  }
+  wedges <- drawn$wedges
+  if (!is.null(wedges) && nrow(wedges)) {
+    for (g in unique(wedges$group)) {
+      d <- wedges[wedges$group == g, , drop = FALSE]
+      p <- plotly::add_trace(
+        p,
+        x = d$x,
+        y = d$y,
+        type = "scatter",
+        mode = "lines",
+        fill = "toself",
+        fillcolor = d$fill[[1]],
+        line = list(color = d$fill[[1]], width = 1),
+        hoverinfo = "skip",
+        showlegend = FALSE
+      )
+    }
+  }
+  atoms <- drawn$atoms
+  if (!is.null(atoms) && nrow(atoms)) {
+    lab <- if ("label" %in% names(atoms)) as.character(atoms$label) else rep("", nrow(atoms))
+    lab[is.na(lab)] <- ""
+    p <- plotly::add_trace(
+      p,
+      data = atoms,
+      x = ~x,
+      y = ~y,
+      type = "scatter",
+      mode = "markers+text",
+      text = lab,
+      textfont = list(color = atoms$colour, size = 12),
+      textposition = "middle center",
+      marker = list(size = 14, color = atoms$colour, opacity = 0),
+      customdata = paste0(atoms$id, "<br>", atoms$element),
+      hovertemplate = "%{customdata}<extra></extra>",
+      showlegend = FALSE
+    )
+  }
+  plotly::layout(
+    p,
+    xaxis = list(
+      visible = FALSE,
+      scaleanchor = "y",
+      scaleratio = 1,
+      constrain = "domain"
+    ),
+    yaxis = list(visible = FALSE),
+    plot_bgcolor = "white",
+    paper_bgcolor = "white",
+    margin = list(l = 8, r = 8, t = 8, b = 8),
+    showlegend = FALSE
+  )
+}
+
 #' Plot a SMILES string with ggplot geometry
 #'
 #' Like [ggplot_Molecule_igraph()], but takes SMILES directly. Useful for

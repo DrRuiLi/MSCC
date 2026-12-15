@@ -537,3 +537,102 @@ plot_Molecular_igraph_isotopomer_circle <- function(mol.ig){
 
 }
 
+
+#' Plotly bars of isotopomer abundance across samples
+#'
+#' Twin of \code{plot_Molecular_igraphs_isotopomer_bar}. Not exported.
+#'
+#' @param mol.igs A list of \code{Molecule_igraph} objects, named by sample.
+#' @return A plotly object, or \code{NULL} when fewer than two isotopomers remain.
+plotly_Molecular_igraphs_isotopomer_bar <- function(mol.igs) {
+  mol.igs <- mol.igs[!vapply(mol.igs, is.null, logical(1))]
+  if (!length(mol.igs)) return(NULL)
+  mol.igs.itpms.list <- lapply(mol.igs, function(x) x@isotopomer)
+  mol.igs.itpms.df <- data.table::rbindlist(mol.igs.itpms.list, idcol = "sample", fill = TRUE) %>%
+    dplyr::group_by(sample) %>%
+    dplyr::mutate(abundance = abundance / sum(abundance)) %>%
+    dplyr::ungroup() %>%
+    dplyr::arrange(isotopologue, isotopomer) %>%
+    dplyr::mutate(isotopomer = factor(isotopomer, levels = unique(isotopomer))) %>%
+    tidyr::complete(sample, isotopomer)
+  mol.igs.itpms.df$abundance[is.na(mol.igs.itpms.df$abundance)] <- 0
+  if (length(unique(mol.igs.itpms.df$isotopomer)) < 2) return(NULL)
+  aaas <- c(
+    "#3B4992", "#EE0000", "#008B45", "#631879", "#008280",
+    "#BB0021", "#5F559B", "#A20056", "#808180", "#1B1919"
+  )
+  plotly::plot_ly(
+    data = mol.igs.itpms.df,
+    x = ~isotopomer,
+    y = ~abundance,
+    color = ~sample,
+    colors = aaas,
+    type = "bar",
+    hovertemplate = "%{x}<br>%{fullData.name}: %{y:.3f}<extra></extra>"
+  ) %>%
+    plotly::layout(
+      barmode = "group",
+      xaxis = list(title = "", tickangle = -60),
+      yaxis = list(title = "abundance")
+    )
+}
+
+
+#' Plotly sunburst of one sample's isotopomer composition
+#'
+#' Twin of \code{plot_Molecular_igraph_isotopomer_circle}. The polar ggplot
+#' becomes a sunburst: isotopologue is the parent, isotopomer is the child,
+#' and FSIS is on the hover text. Not exported.
+#'
+#' @param mol.ig A \code{Molecule_igraph}.
+#' @return A plotly object, or \code{NULL} when there is no abundance.
+plotly_Molecular_igraph_isotopomer_circle <- function(mol.ig) {
+  isotopomer.data <- mol.ig@isotopomer
+  if (is.null(isotopomer.data) || !nrow(isotopomer.data)) return(NULL)
+  if (nrow(isotopomer.data) == 1) isotopomer.data$FSIS <- "M0"
+  abund <- isotopomer.data$abundance
+  if (!any(is.finite(abund)) || sum(abund, na.rm = TRUE) <= 0) return(NULL)
+  isotopomer.data$abundance <- abund / sum(abund, na.rm = TRUE)
+  isotopomer.data <- isotopomer.data %>%
+    dplyr::arrange(isotopologue, abundance)
+
+  iso_n <- format_isotopologue(isotopomer.data$isotopologue, "number")
+  max_n <- max(iso_n, na.rm = TRUE)
+  if (!is.finite(max_n)) max_n <- 0
+  cols <- make_isotopologues_col(max_n)
+  keys <- format_isotopologue(iso_n, "+")
+  raw_col <- unname(cols[as.character(isotopomer.data$isotopologue)])
+  mapped_col <- unname(cols[keys])
+  isotopomer.data$col <- ifelse(!is.na(raw_col) & nzchar(raw_col), raw_col, mapped_col)
+  isotopomer.data$col[is.na(isotopomer.data$col) | !nzchar(isotopomer.data$col)] <- "#999999"
+
+  iso_levels <- unique(as.character(isotopomer.data$isotopologue))
+  iso_levels <- iso_levels[order(format_isotopologue(iso_levels, "number"))]
+  parent_vals <- vapply(iso_levels, function(lv) {
+    sum(isotopomer.data$abundance[as.character(isotopomer.data$isotopologue) == lv], na.rm = TRUE)
+  }, numeric(1))
+  parent_keys <- format_isotopologue(format_isotopologue(iso_levels, "number"), "+")
+  parent_cols <- unname(cols[parent_keys])
+  parent_cols[is.na(parent_cols)] <- "#999999"
+
+  parent_ids <- paste0("iso:", iso_levels)
+  child_ids <- paste0("itm:", seq_len(nrow(isotopomer.data)))
+  child_parents <- paste0("iso:", as.character(isotopomer.data$isotopologue))
+  fsis <- as.character(isotopomer.data$FSIS)
+  if (!length(fsis)) fsis <- rep("", nrow(isotopomer.data))
+  fsis[is.na(fsis)] <- ""
+
+  plotly::plot_ly(
+    ids = c(parent_ids, child_ids),
+    labels = c(iso_levels, as.character(isotopomer.data$isotopomer)),
+    parents = c(rep("", length(parent_ids)), child_parents),
+    values = c(parent_vals, isotopomer.data$abundance),
+    customdata = c(rep("", length(parent_ids)), fsis),
+    type = "sunburst",
+    branchvalues = "total",
+    marker = list(colors = c(parent_cols, isotopomer.data$col)),
+    hovertemplate = "%{label}<br>abundance %{value:.3f}<br>FSIS %{customdata}<extra></extra>"
+  ) %>%
+    plotly::layout(margin = list(t = 24, l = 0, r = 0, b = 0))
+}
+
