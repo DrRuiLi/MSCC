@@ -210,6 +210,15 @@ GPL-2 © [Rui Li](mailto:rli@sinh.ac.cn)
 - [`%>%`](https://drruili.github.io/MSCC/reference/pipe.md) : Re-export
   the magrittr pipe
 
+- [`plotly_Molecular_igraph_isotopomer_circle()`](https://drruili.github.io/MSCC/reference/plotly_Molecular_igraph_isotopomer_circle.md)
+  : Plotly sunburst of one sample's isotopomer composition
+
+- [`plotly_Molecular_igraphs_isotopomer_bar()`](https://drruili.github.io/MSCC/reference/plotly_Molecular_igraphs_isotopomer_bar.md)
+  : Plotly bars of isotopomer abundance across samples
+
+- [`plotly_Molecule_igraph()`](https://drruili.github.io/MSCC/reference/plotly_Molecule_igraph.md)
+  : Plot a Molecule_igraph with Plotly
+
 - [`rdkit_canonical_smiles()`](https://drruili.github.io/MSCC/reference/rdkit_canonical_smiles.md)
   : Canonical SMILES from the copied ICEBERG canonical_root.
 
