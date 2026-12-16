@@ -15,8 +15,6 @@
 <url><loc>https://drruili.github.io/MSCC/reference/Chemform_calculation.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/Molecule_igraph_add_isotopomer.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/Molecule_igraph_vis_format.html</loc></url>
-<url><loc>https://drruili.github.io/MSCC/reference/RXNMapper_map.html</loc></url>
-<url><loc>https://drruili.github.io/MSCC/reference/RXNMapper_mapped_rxn_parse.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/accucor_natural_correction.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/atom.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/chemform_adduct.html</loc></url>
@@ -40,7 +38,6 @@
 <url><loc>https://drruili.github.io/MSCC/reference/edata-set.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/edata.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/get_RDKit_Chem.html</loc></url>
-<url><loc>https://drruili.github.io/MSCC/reference/get_RXNMapper.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/get_ele_uniso.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/get_elem_table.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/get_element.html</loc></url>

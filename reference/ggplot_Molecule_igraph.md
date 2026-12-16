@@ -16,7 +16,8 @@ ggplot_Molecule_igraph(
   highlight_ids = NULL,
   label_size = 3.2,
   bond_linewidth = 0.7,
-  highlight_size = 8
+  highlight_size = 8,
+  label = c("id", "name")
 )
 ```
 
@@ -28,8 +29,8 @@ ggplot_Molecule_igraph(
 
 - show_id:
 
-  If `TRUE`, label every atom with its vertex id. If `FALSE`, label
-  heteroatoms with the element symbol. Default `TRUE`.
+  If `TRUE`, label every atom. If `FALSE`, label heteroatoms with the
+  element symbol. Default `TRUE`.
 
 - highlight_ids:
 
@@ -48,6 +49,11 @@ ggplot_Molecule_igraph(
 - highlight_size:
 
   Highlight disc size in mm for `geom_point`. Default `8`.
+
+- label:
+
+  With `show_id = TRUE`, `"id"` draws `C_1` and `"name"` draws the
+  consecutive label `C1`.
 
 ## Value
 
