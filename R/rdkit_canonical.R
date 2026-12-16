@@ -102,17 +102,51 @@ rdkit_rxn_ids <- function(mapped_smiles) {
   .rdkit_canonical_call(list(task = "rxn", smiles = as.character(mapped_smiles)[[1]]))
 }
 
+#' Order atom ids by the RDKit index encoded after the underscore.
+#'
+#' The integer in \code{C_2} is \code{GetIdx() + 1}, so \code{C_2} precedes
+#' \code{C_11}. This is the column order of an isotopomer bit string.
+#' @noRd
+.mscc_atom_id_order <- function(ids) {
+  ids <- as.character(ids)
+  if (!length(ids)) return(integer())
+  suf <- suppressWarnings(as.integer(sub("^.*_", "", ids)))
+  suf[!is.finite(suf)] <- Inf
+  order(suf, seq_along(ids))
+}
+
+#' Consecutive names within one element, in RDKit atom order.
+#'
+#' \code{Ck} is bit position \code{k}.
+#' @noRd
+.mscc_atom_seq_names <- function(ids, elements) {
+  ids <- as.character(ids)
+  elements <- as.character(elements)
+  out <- character(length(ids))
+  if (!length(ids)) return(out)
+  for (ele in unique(elements)) {
+    hit <- which(elements == ele)
+    ord <- hit[.mscc_atom_id_order(ids[hit])]
+    out[ord] <- paste0(ele, seq_along(ord))
+  }
+  out
+}
+
 .rdkit_parts_igraph <- function(parts) {
   atoms <- parts$atoms
   if (!length(atoms)) {
     stop("The canonical molecule has no atoms.", call. = FALSE)
   }
+  ids <- vapply(atoms, function(a) a$id, character(1))
+  elements <- vapply(atoms, function(a) a$element, character(1))
+  # name must match bond endpoints while the graph is built. It is replaced
+  # with the consecutive label after the edges exist.
   vertices <- data.frame(
-    name = vapply(atoms, function(a) a$id, character(1)),
-    atom = vapply(atoms, function(a) a$element, character(1)),
-    element = vapply(atoms, function(a) a$element, character(1)),
-    id = vapply(atoms, function(a) a$id, character(1)),
-    label = vapply(atoms, function(a) paste0(" ", a$element, " "), character(1)),
+    name = ids,
+    atom = elements,
+    element = elements,
+    id = ids,
+    label = paste0(" ", elements, " "),
     x = vapply(atoms, function(a) a$x, numeric(1)),
     y = vapply(atoms, function(a) a$y, numeric(1)),
     stringsAsFactors = FALSE
@@ -133,7 +167,15 @@ rdkit_rxn_ids <- function(mapped_smiles) {
       stringsAsFactors = FALSE
     )
   }
-  igraph::graph_from_data_frame(edges, directed = FALSE, vertices = vertices)
+  g <- igraph::graph_from_data_frame(edges, directed = FALSE, vertices = vertices)
+  igraph::set_vertex_attr(
+    g,
+    "name",
+    value = .mscc_atom_seq_names(
+      igraph::vertex_attr(g, "id"),
+      igraph::vertex_attr(g, "element")
+    )
+  )
 }
 
 .rdkit_parts_isotopomer <- function(parts) {

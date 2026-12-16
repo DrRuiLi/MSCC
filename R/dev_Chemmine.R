@@ -214,13 +214,12 @@ vis_sdf_igraph_old <- function(sdf.igraph ,
 get_sdf_igraph_atom <- function(ig,ele = "all"){
 
   vdf <- vdata(ig)
-  if (ele== "all") {
-    return(vdf$name)
-  }else{
+  if (ele != "all") {
     vdf <- vdf %>%
       dplyr::filter(atom %in% ele)
-    return(vdf$name)
   }
+  if (!nrow(vdf)) return(character())
+  if ("id" %in% names(vdf)) as.character(vdf$id) else as.character(vdf$name)
 
 }
 

@@ -95,9 +95,10 @@ setMethod("atom",
               data(element_table)
               element <- element_table$element
             }
-            vdata(object)%>%
-              dplyr::filter(element %in% !!element)%>%
-              dplyr::pull(name)
+            vd <- vdata(object)
+            vd <- vd[vd$element %in% element, , drop = FALSE]
+            if (!nrow(vd)) return(character())
+            if ("id" %in% names(vd)) as.character(vd$id) else as.character(vd$name)
           })
 
 

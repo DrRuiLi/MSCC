@@ -534,9 +534,10 @@ rdkit_plot_Molecule_igraph <- function(mol.ig,
 #' non-ring double bond is a symmetric pair of lines.
 #'
 #' @param mol.ig A \code{Molecule_igraph}.
-#' @param show_id If \code{TRUE}, label every atom with its vertex id.
-#'   If \code{FALSE}, label heteroatoms with the element symbol. Default
-#'   \code{TRUE}.
+#' @param show_id If \code{TRUE}, label every atom. If \code{FALSE}, label
+#'   heteroatoms with the element symbol. Default \code{TRUE}.
+#' @param label With \code{show_id = TRUE}, \code{"id"} draws \code{C_1}
+#'   and \code{"name"} draws the consecutive label \code{C1}.
 #' @param highlight_ids Optional atom ids to highlight, or a named
 #'   numeric vector of mapping probabilities (names = vertex ids).
 #'   Values \code{> 0} get a filled disc under the atom; colour
@@ -560,8 +561,14 @@ ggplot_Molecule_igraph <- function(mol.ig,
                                    highlight_ids = NULL,
                                    label_size = 3.2,
                                    bond_linewidth = 0.7,
-                                   highlight_size = 8) {
-  drawn <- .ggplot_molecule_drawing(mol.ig, show_id = isTRUE(show_id))
+                                   highlight_size = 8,
+                                   label = c("id", "name")) {
+  label <- match.arg(label)
+  drawn <- .ggplot_molecule_drawing(
+    mol.ig,
+    show_id = isTRUE(show_id),
+    label = if (isTRUE(show_id)) label else "hetero"
+  )
   .ggplot_drawn_plot(
     drawn,
     highlight_ids = highlight_ids,
@@ -577,12 +584,21 @@ ggplot_Molecule_igraph <- function(mol.ig,
 #' coordinates, bond segments, wedges, and atom labels. Not exported.
 #'
 #' @param mol.ig A \code{Molecule_igraph}.
-#' @param show_id If \code{TRUE}, label every atom with its vertex id.
-#'   If \code{FALSE}, label heteroatoms with the element symbol.
+#' @param show_id If \code{TRUE}, label every atom. If \code{FALSE}, label
+#'   heteroatoms with the element symbol.
+#' @param label With \code{show_id = TRUE}, \code{"id"} draws \code{C_1}
+#'   and \code{"name"} draws the consecutive label \code{C1}.
 #' @return A plotly object.
-plotly_Molecule_igraph <- function(mol.ig, show_id = TRUE) {
+plotly_Molecule_igraph <- function(mol.ig,
+                                   show_id = TRUE,
+                                   label = c("id", "name")) {
+  label <- match.arg(label)
   .plotly_drawn_molecule(
-    .ggplot_molecule_drawing(mol.ig, show_id = isTRUE(show_id))
+    .ggplot_molecule_drawing(
+      mol.ig,
+      show_id = isTRUE(show_id),
+      label = if (isTRUE(show_id)) label else "hetero"
+    )
   )
 }
 
@@ -881,7 +897,8 @@ ggplot_smiles <- function(smiles,
                                 ids,
                                 elements,
                                 charges = NULL,
-                                atom_label = c("id", "element", "hetero")) {
+                                atom_label = c("id", "element", "hetero"),
+                                display = NULL) {
   atom_label <- match.arg(atom_label)
   if (as.integer(mol$GetNumConformers()) < 1L) {
     AllChem <- reticulate::import("rdkit.Chem.AllChem", convert = TRUE)
@@ -926,6 +943,11 @@ ggplot_smiles <- function(smiles,
     charges = ch,
     atom_label = atom_label
   )
+  if (!is.null(display)) {
+    disp <- as.character(display)
+    n_lab <- min(length(disp), use_n)
+    atoms$label[seq_len(n_lab)] <- disp[seq_len(n_lab)]
+  }
   atoms$colour <- vapply(atoms$element, .ggplot_element_colour, character(1))
   bond_len <- .ggplot_bond_lengths(mol, atoms)
   unit_len <- if (length(bond_len)) stats::median(bond_len) else 1.5
@@ -941,7 +963,10 @@ ggplot_smiles <- function(smiles,
   )
 }
 
-.ggplot_molecule_drawing <- function(mol.ig, show_id) {
+.ggplot_molecule_drawing <- function(mol.ig,
+                                   show_id,
+                                   label = c("id", "name", "hetero")) {
+  label <- match.arg(label)
   if (!inherits(mol.ig, "Molecule_igraph")) {
     stop("'mol.ig' must be a Molecule_igraph.", call. = FALSE)
   }
@@ -977,12 +1002,26 @@ ggplot_smiles <- function(smiles,
       )
     }
   }
+  display <- NULL
+  atom_label <- if (isTRUE(show_id)) "id" else "hetero"
+  if (identical(label, "name")) {
+    stored <- if ("name" %in% colnames(vd)) as.character(vd$name) else character()
+    display <- if (length(stored) == length(elements) && !any(grepl("_", stored))) {
+      stored
+    } else {
+      .mscc_atom_seq_names(ids, elements)
+    }
+    atom_label <- "id"
+  } else if (identical(label, "hetero") || !isTRUE(show_id)) {
+    atom_label <- "hetero"
+  }
   .ggplot_mol_drawing(
     mol = mol,
     ids = ids,
     elements = elements,
     charges = NULL,
-    atom_label = if (isTRUE(show_id)) "id" else "hetero"
+    atom_label = atom_label,
+    display = display
   )
 }
 

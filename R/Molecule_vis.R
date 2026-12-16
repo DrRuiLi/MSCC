@@ -92,6 +92,17 @@ vis_sdf_igraph <- function(sdf.igraph,show_id = F,...){
     eda,
     dplyr::any_of(c("from", "to", "bond_type", "width", "color", "smooth"))
   )
+  # Vertex name is C1; the vis node id stays the RDKit id C_1.
+  vd_now <- vdata(sdf.igraph)
+  if (nrow(eda) && all(c("name", "id") %in% names(vd_now))) {
+    map <- stats::setNames(as.character(vd_now$id), as.character(vd_now$name))
+    from <- as.character(eda$from)
+    to <- as.character(eda$to)
+    if (all(from %in% names(map)) && all(to %in% names(map))) {
+      eda$from <- unname(map[from])
+      eda$to <- unname(map[to])
+    }
+  }
 
   visNetwork::visNetwork(nodes = vda, edges = eda) %>%
     visNetwork::visNodes(
