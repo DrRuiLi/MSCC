@@ -102,6 +102,41 @@ rdkit_rxn_ids <- function(mapped_smiles) {
   .rdkit_canonical_call(list(task = "rxn", smiles = as.character(mapped_smiles)[[1]]))
 }
 
+#' SMILES with atom-map numbers in InChI heavy-atom order.
+#'
+#' Map number `k` is the 1-based position of that heavy atom in the InChI
+#' atom order. HumanCyc `ATOM-CHARGES` uses these positions. The 0-based
+#' index used by `ATOM-MAPPINGS` is `k - 1`.
+#'
+#' @param smiles One SMILES string.
+#' @return The mapped SMILES.
+#' @export
+rdkit_inchi_map <- function(smiles) {
+  .rdkit_canonical_call(list(
+    task = "inchi_mapped",
+    smiles = as.character(smiles)[[1]]
+  ))
+}
+
+#' @rdname rdkit_inchi_map
+#' @export
+rdkit_inchi_mapped_smiles <- function(smiles) {
+  rdkit_inchi_map(smiles)$smiles
+}
+
+#' Canonical atom ids for many HumanCyc compounds.
+#'
+#' @param compounds A list of lists with `compound_id`, `smiles`, and
+#'   `charges`. Each charge has `index` and `charge`.
+#' @return A list of records with canonical `smiles`, `atoms`, and `ok`.
+#' @export
+rdkit_inchi_records <- function(compounds) {
+  if (!length(compounds)) {
+    return(list())
+  }
+  .rdkit_canonical_call(list(task = "inchi_records", compounds = compounds))
+}
+
 #' Order atom ids by the RDKit index encoded after the underscore.
 #'
 #' The integer in \code{C_2} is \code{GetIdx() + 1}, so \code{C_2} precedes

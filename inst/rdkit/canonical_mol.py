@@ -185,6 +185,88 @@ def rxn_ids(mapped_smiles):
     return {"smiles": canon, "rxn_id": out}
 
 
+def _inchi_order(mol):
+    _inchi, aux = Chem.MolToInchiAndAuxInfo(mol)
+    if not aux or "/N:" not in aux:
+        return None
+    text = aux.split("/N:", 1)[1].split("/", 1)[0]
+    if not text:
+        return None
+    return [int(piece) for piece in text.split(",") if piece]
+
+
+def inchi_mapped_smiles(smiles):
+    """SMILES whose atom-map numbers are 1-based InChI heavy-atom positions."""
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        raise ValueError("RDKit could not parse this SMILES.")
+    order = _inchi_order(mol)
+    if not order or len(order) != mol.GetNumAtoms():
+        raise ValueError("InChI atom order is not one number per heavy atom.")
+    charges = []
+    for position, source in enumerate(order, start=1):
+        atom = mol.GetAtomWithIdx(source - 1)
+        atom.SetAtomMapNum(position)
+        if atom.GetFormalCharge():
+            charges.append({"index": position, "charge": int(atom.GetFormalCharge())})
+    return {"smiles": Chem.MolToSmiles(mol), "charges": charges}
+
+
+def _align_mapped(mapped_smiles):
+    mapped, numbers = _mapped_mol(mapped_smiles)
+    plain = Chem.MolToSmiles(mapped)
+    canon, canon_mol = _mol(plain)
+    match = canon_mol.GetSubstructMatch(mapped)
+    if len(match) != mapped.GetNumAtoms():
+        return canon, None
+    rows = []
+    for src, dst in enumerate(match):
+        number = numbers[src]
+        if not number:
+            return canon, None
+        atom = canon_mol.GetAtomWithIdx(dst)
+        rows.append(
+            {
+                "atom_id": "%s_%d" % (atom.GetSymbol(), dst + 1),
+                "humancyc_index": int(number) - 1,
+            }
+        )
+    return canon, rows
+
+
+def inchi_records(compounds):
+    out = []
+    for compound in compounds:
+        record = {
+            "compound_id": compound["compound_id"],
+            "smiles": None,
+            "atoms": [],
+            "ok": False,
+        }
+        try:
+            drawn = graph(compound["smiles"])
+            record["smiles"] = drawn["smiles"]
+            record["atoms"] = [{"atom_id": atom["id"]} for atom in drawn["atoms"]]
+            mapped = inchi_mapped_smiles(compound["smiles"])
+            wanted = compound.get("charges") or []
+            found = {(int(item["index"]), int(item["charge"])) for item in mapped["charges"]}
+            expected = {(int(item["index"]), int(item["charge"])) for item in wanted}
+            if expected == found:
+                canon, rows = _align_mapped(mapped["smiles"])
+                if rows is not None and canon == record["smiles"]:
+                    record["atoms"] = rows
+                    record["ok"] = True
+        except Exception:
+            record = {
+                "compound_id": compound["compound_id"],
+                "smiles": None,
+                "atoms": [],
+                "ok": False,
+            }
+        out.append(record)
+    return out
+
+
 def main():
     request = json.load(sys.stdin)
     task = request["task"]
@@ -196,6 +278,10 @@ def main():
         payload = mcs(request["from"], request["to"])
     elif task == "rxn":
         payload = rxn_ids(request["smiles"])
+    elif task == "inchi_mapped":
+        payload = inchi_mapped_smiles(request["smiles"])
+    elif task == "inchi_records":
+        payload = inchi_records(request["compounds"])
     else:
         raise ValueError("Unknown task.")
     json.dump(payload, sys.stdout)
