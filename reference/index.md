@@ -141,6 +141,13 @@
 - [`rdkit_has_substruct()`](https://drruili.github.io/MSCC/reference/rdkit_has_substruct.md)
   : Test whether a mol matches a SMARTS pattern
 
+- [`rdkit_inchi_map()`](https://drruili.github.io/MSCC/reference/rdkit_inchi_map.md)
+  [`rdkit_inchi_mapped_smiles()`](https://drruili.github.io/MSCC/reference/rdkit_inchi_map.md)
+  : SMILES with atom-map numbers in InChI heavy-atom order.
+
+- [`rdkit_inchi_records()`](https://drruili.github.io/MSCC/reference/rdkit_inchi_records.md)
+  : Canonical atom ids for many HumanCyc compounds.
+
 - [`rdkit_mcs_pairs()`](https://drruili.github.io/MSCC/reference/rdkit_mcs_pairs.md)
   : One maximum common substructure, in canonical atom ids.
 
@@ -171,6 +178,15 @@
 
 - [`rdkit_rxn_ids()`](https://drruili.github.io/MSCC/reference/rdkit_rxn_ids.md)
   : RXNMapper atom-map numbers named by canonical atom ids.
+
+- [`rxnmapper_map()`](https://drruili.github.io/MSCC/reference/rxnmapper_map.md)
+  : Map one reaction SMILES with RXNMapper.
+
+- [`rxnmapper_map_batch()`](https://drruili.github.io/MSCC/reference/rxnmapper_map_batch.md)
+  : Map many reaction SMILES in one RXNMapper process.
+
+- [`rxnmapper_python()`](https://drruili.github.io/MSCC/reference/rxnmapper_python.md)
+  : Python executable for the RXNMapper environment.
 
 - [`sdf_igraph_add_background_color()`](https://drruili.github.io/MSCC/reference/sdf_igraph_add_background_color.md)
   : Color atom backgrounds on a structure graph.

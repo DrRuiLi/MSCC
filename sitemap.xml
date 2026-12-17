@@ -66,6 +66,8 @@
 <url><loc>https://drruili.github.io/MSCC/reference/rdkit_canonical_smiles.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/rdkit_cli_python.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/rdkit_has_substruct.html</loc></url>
+<url><loc>https://drruili.github.io/MSCC/reference/rdkit_inchi_map.html</loc></url>
+<url><loc>https://drruili.github.io/MSCC/reference/rdkit_inchi_records.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/rdkit_mcs_pairs.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/rdkit_mol_exact_mass.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/rdkit_mol_formula.html</loc></url>
@@ -76,6 +78,9 @@
 <url><loc>https://drruili.github.io/MSCC/reference/rdkit_plot_mol_highlight.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/rdkit_reticulate_python.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/rdkit_rxn_ids.html</loc></url>
+<url><loc>https://drruili.github.io/MSCC/reference/rxnmapper_map.html</loc></url>
+<url><loc>https://drruili.github.io/MSCC/reference/rxnmapper_map_batch.html</loc></url>
+<url><loc>https://drruili.github.io/MSCC/reference/rxnmapper_python.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/sdf_igraph_add_background_color.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/sdf_igraph_merge_all.html</loc></url>
 <url><loc>https://drruili.github.io/MSCC/reference/str_extract_num.html</loc></url>
